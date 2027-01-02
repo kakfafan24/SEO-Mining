@@ -1,34 +1,96 @@
-
-function showToast(msg, type = 'success') {
-  const container = document.getElementById('toast-container');
-  const el = document.createElement('div');
-  const colors = type === 'error'
-    ? 'border-rose-500/40 bg-rose-950/90 text-rose-200'
-    : 'border-emerald-500/40 bg-slate-900/95 text-emerald-300';
-  el.className = `pointer-events-auto rounded-xl border ${colors} px-4 py-3 text-sm font-medium shadow-xl backdrop-blur-md fade-in flex items-center justify-between gap-3`;
-  el.innerHTML = `<span>${msg}</span>`;
-  container.appendChild(el);
-  setTimeout(() => el.remove(), 3200);
+function getCurrentUser() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEYS.user);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 }
 
-let confirmCallback = null;
-function showConfirm(title, message, onConfirm) {
-  document.getElementById('confirm-title').textContent = title;
-  document.getElementById('confirm-message').textContent = message;
-  confirmCallback = onConfirm;
-  document.getElementById('confirm-modal').classList.remove('hidden');
-  document.getElementById('confirm-modal').classList.add('flex');
+function isAdmin() {
+  const user = getCurrentUser();
+  return user && user.role === 'admin';
 }
 
-document.getElementById('confirm-cancel').onclick = () => {
-  document.getElementById('confirm-modal').classList.add('hidden');
-  document.getElementById('confirm-modal').classList.remove('flex');
-  confirmCallback = null;
-};
+// Customer langsung masuk tanpa username & password
+function enterAsCustomer() {
+  localStorage.setItem(STORAGE_KEYS.user, JSON.stringify({ name: 'Customer SEO', role: 'customer' }));
+  checkAuth();
+  showToast('Berhasil masuk sebagai Customer');
+}
 
-document.getElementById('confirm-ok').onclick = () => {
-  if (confirmCallback) confirmCallback();
-  document.getElementById('confirm-modal').classList.add('hidden');
-  document.getElementById('confirm-modal').classList.remove('flex');
-  confirmCallback = null;
-};
+function openAdminLoginForm() {
+  document.getElementById('login-select-panel').classList.add('hidden');
+  document.getElementById('login-admin-panel').classList.remove('hidden');
+}
+
+function backToRoleSelect() {
+  document.getElementById('login-admin-panel').classList.add('hidden');
+  document.getElementById('admin-login-error').classList.add('hidden');
+  document.getElementById('login-select-panel').classList.remove('hidden');
+}
+
+function applyRoleUI(user) {
+  const nameEl = document.getElementById('current-user-name');
+  const roleEl = document.getElementById('current-user-role');
+  const avatarEl = document.getElementById('current-user-avatar');
+
+  nameEl.textContent = user.name;
+  roleEl.textContent = user.role === 'admin' ? 'Pengurus Inventaris (Admin)' : 'Peminjam (Customer)';
+  avatarEl.textContent = user.role === 'admin' ? 'A' : 'C';
+  avatarEl.className = user.role === 'admin'
+    ? 'h-9 w-9 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center font-bold text-sm'
+    : 'h-9 w-9 rounded-full bg-sky-500/20 text-sky-400 flex items-center justify-center font-bold text-sm';
+
+  const tambahBtn = document.querySelector('.nav-btn[data-nav="tambah"]');
+  if (tambahBtn) {
+    tambahBtn.classList.toggle('hidden', user.role !== 'admin');
+  }
+  const addListBtn = document.getElementById('btn-add-item-list');
+  if (addListBtn) {
+    addListBtn.classList.toggle('hidden', user.role !== 'admin');
+  }
+
+  const returnedCard = document.getElementById('returned-loans-card');
+  if (returnedCard) {
+    returnedCard.classList.toggle('hidden', user.role !== 'admin');
+  }
+}
+
+function checkAuth() {
+  const user = getCurrentUser();
+  if (user) {
+    document.getElementById('login-view').classList.add('hidden');
+    document.getElementById('app-view').classList.remove('hidden');
+    applyRoleUI(user);
+    navigate('home');
+  } else {
+    document.getElementById('login-view').classList.remove('hidden');
+    document.getElementById('app-view').classList.add('hidden');
+    backToRoleSelect();
+  }
+}
+
+// Login Admin
+document.getElementById('login-admin-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const u = document.getElementById('admin-username').value.trim();
+  const p = document.getElementById('admin-password').value.trim();
+  const err = document.getElementById('admin-login-error');
+
+  if (u === 'admin' && p === 'admin123') {
+    err.classList.add('hidden');
+    localStorage.setItem(STORAGE_KEYS.user, JSON.stringify({ name: 'Admin SEO', role: 'admin' }));
+    checkAuth();
+    showToast('Berhasil masuk sebagai Admin SEO');
+  } else {
+    err.textContent = 'Username atau password salah. Demo: admin / admin123';
+    err.classList.remove('hidden');
+  }
+});
+
+// Logout
+document.getElementById('logout-btn').addEventListener('click', () => {
+  localStorage.removeItem(STORAGE_KEYS.user);
+  checkAuth();
+});
