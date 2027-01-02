@@ -1,11 +1,10 @@
-
 const pageMeta = {
   home: ['Dashboard', 'Ringkasan inventaris dan aktivitas peminjaman'],
   daftar: ['Daftar Barang & Paket', 'Kelola stok sound system, pencarian, dan filter'],
   detail: ['Detail Barang', 'Spesifikasi lengkap dan riwayat peminjaman barang'],
   tambah: ['Tambah / Edit Barang', 'Formulir pendataan inventaris SEO'],
   pinjam: ['Pinjam Barang', 'Catat transaksi peminjaman baru'],
-  kembali: ['Pengembalian Barang', 'Proses barang kembali dan riwayat'],
+  kembali: ['Jadwal Peminjaman Barang', 'Daftar jadwal barang yang sedang dipinjam'],
   about: ['About & Tim', 'Informasi prototipe sistem web_SEO_update2']
 };
 
@@ -29,15 +28,22 @@ document.querySelectorAll('.nav-btn').forEach(btn => {
 });
 
 function navigate(page) {
+  if (page === 'tambah' && !isAdmin()) {
+    showToast('Akses ditolak! Hanya Admin yang dapat menambah/mengedit barang.', 'error');
+    return;
+  }
+
   document.querySelectorAll('.page-section').forEach(s => s.classList.add('hidden'));
   const target = document.getElementById(`page-${page}`);
   if (target) target.classList.remove('hidden');
 
   document.querySelectorAll('.nav-btn').forEach(btn => {
     const active = btn.dataset.nav === page;
-    btn.className = active
+    const isHidden = btn.classList.contains('hidden');
+    btn.className = (active
       ? 'nav-btn w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold bg-sky-500/15 text-sky-400 border border-sky-500/20 transition'
-      : 'nav-btn w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white transition';
+      : 'nav-btn w-full flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-400 hover:bg-slate-800 hover:text-white transition')
+      + (isHidden ? ' hidden' : '');
   });
 
   const [title, sub] = pageMeta[page] || ['SEO', ''];
@@ -58,7 +64,7 @@ function updateBadges() {
   badge.classList.toggle('hidden', activeCount === 0);
 }
 
-// ==================== RENDER FUNCTIONS ====================
+//RENDER FUNCTIONS 
 function renderHome() {
   const totalUnits = items.reduce((s, i) => s + Number(i.total), 0);
   const availUnits = items.reduce((s, i) => s + Number(i.available), 0);
@@ -87,7 +93,7 @@ function renderHome() {
       <tr class="hover:bg-slate-800/40 transition">
         <td class="px-5 py-3.5 font-medium text-white">${it ? it.name : 'Barang Dihapus'}</td>
         <td class="px-5 py-3.5 text-slate-300">${l.borrower}</td>
-        <td class="px-5 py-3.5 text-slate-300">${l.qty} unit</td>
+        <td class="px-5 py-3.5 text-slate-300">${l.venue || '-'}</td>
         <td class="px-5 py-3.5 text-slate-400">${l.date}</td>
         <td class="px-5 py-3.5">${badge}</td>
       </tr>
@@ -129,8 +135,10 @@ function renderItems() {
         <td class="px-5 py-4">${statusBadge}</td>
         <td class="px-5 py-4 text-right space-x-1.5 whitespace-nowrap">
           <button onclick="viewDetail('${i.id}')" class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-sky-300 hover:bg-slate-700 transition">Detail</button>
-          <button onclick="editItem('${i.id}')" class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition">Edit</button>
-          <button onclick="deleteItem('${i.id}')" class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 transition">Hapus</button>
+          ${isAdmin() ? `
+            <button onclick="editItem('${i.id}')" class="rounded-lg border border-slate-700 bg-slate-800 px-2.5 py-1.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 transition">Edit</button>
+            <button onclick="deleteItem('${i.id}')" class="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-xs font-semibold text-rose-300 hover:bg-rose-500/20 transition">Hapus</button>
+          ` : ''}
         </td>
       </tr>
     `;
@@ -140,7 +148,7 @@ function renderItems() {
 document.getElementById('search-input').addEventListener('input', renderItems);
 document.getElementById('filter-status').addEventListener('change', renderItems);
 
-// ==================== DETAIL BARANG ====================
+//DETAIL BARANG 
 function viewDetail(id) {
   const it = items.find(i => i.id === id);
   if (!it) return;
@@ -155,7 +163,7 @@ function viewDetail(id) {
         </div>
         <div class="flex gap-2">
           <button onclick="quickLoan('${it.id}')" ${it.available <= 0 ? 'disabled' : ''} class="rounded-xl bg-sky-500 disabled:opacity-40 hover:bg-sky-400 px-4 py-2 text-xs font-bold text-slate-950 transition">Pinjam Barang</button>
-          <button onclick="editItem('${it.id}')" class="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-white transition">Edit</button>
+          ${isAdmin() ? `<button onclick="editItem('${it.id}')" class="rounded-xl border border-slate-700 bg-slate-800 hover:bg-slate-700 px-4 py-2 text-xs font-semibold text-white transition">Edit</button>` : ''}
         </div>
       </div>
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-3 pt-2">
@@ -186,8 +194,9 @@ function viewDetail(id) {
               <span class="text-xs font-bold text-white">${l.borrower}</span>
               <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full ${l.status === 'Dipinjam' ? 'bg-amber-500/20 text-amber-300' : 'bg-emerald-500/20 text-emerald-300'}">${l.status}</span>
             </div>
-            <p class="text-xs text-slate-400 mt-1">${l.qty} unit • ${l.date}</p>
-            ${l.status === 'Dipinjam' ? `<button onclick="returnLoan('${l.id}', '${it.id}')" class="mt-2.5 w-full rounded-lg bg-emerald-500/15 border border-emerald-500/30 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 transition">Kembalikan Sekarang</button>` : ''}
+            <p class="text-xs text-slate-400 mt-1">${l.venue || '-'} • ${l.date}</p>
+            ${(l.pjName || l.pjPhone) ? `<p class="text-xs text-sky-400 mt-1">PJ: ${l.pjName || '-'} (${l.pjPhone || '-'})</p>` : ''}
+            ${(l.status === 'Dipinjam' && isAdmin()) ? `<button onclick="returnLoan('${l.id}', '${it.id}')" class="mt-2.5 w-full rounded-lg bg-emerald-500/15 border border-emerald-500/30 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/25 transition">Kembalikan Sekarang</button>` : ''}
           </div>
         `).join('') : '<p class="text-xs text-slate-500">Belum pernah dipinjam.</p>'}
       </div>
@@ -196,8 +205,12 @@ function viewDetail(id) {
   navigate('detail');
 }
 
-// ==================== CRUD BARANG ====================
+//CRUD BARANG
 function openAddForm() {
+  if (!isAdmin()) {
+    showToast('Akses ditolak! Hanya Admin yang dapat menambah barang.', 'error');
+    return;
+  }
   document.getElementById('form-item-heading').textContent = 'Tambah Barang Baru';
   document.getElementById('item-form').reset();
   document.getElementById('item-id').value = '';
@@ -205,6 +218,7 @@ function openAddForm() {
 }
 
 function editItem(id) {
+  if (!isAdmin()) return;
   const it = items.find(i => i.id === id);
   if (!it) return;
   document.getElementById('form-item-heading').textContent = 'Edit Data Barang';
@@ -221,6 +235,7 @@ function editItem(id) {
 
 document.getElementById('item-form').addEventListener('submit', (e) => {
   e.preventDefault();
+  if (!isAdmin()) return;
   const id = document.getElementById('item-id').value;
   const total = parseInt(document.getElementById('item-total').value, 10);
   const data = {
@@ -247,6 +262,7 @@ document.getElementById('item-form').addEventListener('submit', (e) => {
 });
 
 function deleteItem(id) {
+  if (!isAdmin()) return;
   const hasActive = loans.some(l => l.itemId === id && l.status === 'Dipinjam');
   if (hasActive) {
     showToast('Barang sedang dipinjam, tidak bisa dihapus!', 'error');
@@ -260,7 +276,7 @@ function deleteItem(id) {
   });
 }
 
-// ==================== PEMINJAMAN & PENGEMBALIAN ====================
+//PEMINJAMAN & PENGEMBALIAN
 function renderLoanForm(preselectId = null) {
   const sel = document.getElementById('loan-item-id');
   const availableItems = items.filter(i => i.available > 0);
@@ -273,7 +289,6 @@ function renderLoanForm(preselectId = null) {
   }
   const today = new Date().toISOString().split('T')[0];
   document.getElementById('loan-date').value = today;
-  document.getElementById('loan-due').value = today;
 }
 
 function quickLoan(itemId) {
@@ -284,7 +299,7 @@ function quickLoan(itemId) {
 document.getElementById('loan-form').addEventListener('submit', (e) => {
   e.preventDefault();
   const itemId = document.getElementById('loan-item-id').value;
-  const qty = parseInt(document.getElementById('loan-qty').value, 10);
+  const qty = 1;
   const it = items.find(i => i.id === itemId);
   if (!it) return showToast('Pilih barang yang tersedia', 'error');
   if (qty > it.available) return showToast(`Stok tidak cukup! Tersedia: ${it.available}`, 'error');
@@ -296,10 +311,12 @@ document.getElementById('loan-form').addEventListener('submit', (e) => {
     qty,
     borrower: document.getElementById('loan-borrower').value.trim(),
     date: document.getElementById('loan-date').value,
-    due: document.getElementById('loan-due').value,
     returnedDate: null,
+    venue: document.getElementById('loan-venue').value.trim(),
     purpose: document.getElementById('loan-purpose').value.trim(),
-    status: 'Dipinjam'
+    status: 'Dipinjam',
+    pjName: '',
+    pjPhone: ''
   });
   saveItems();
   saveLoans();
@@ -315,6 +332,10 @@ function renderReturns() {
   const activeBody = document.getElementById('active-loans-body');
   activeBody.innerHTML = active.length ? active.map(l => {
     const it = items.find(i => i.id === l.itemId);
+    const pjInfo = (l.pjName || l.pjPhone)
+      ? `<div class="text-slate-200 font-medium">${l.pjName || '-'}</div><div class="text-xs text-sky-400 font-mono">${l.pjPhone || '-'}</div>`
+      : `<span class="text-xs text-slate-500 italic">Belum ditentukan</span>`;
+
     return `
       <tr class="hover:bg-slate-800/40 transition">
         <td class="px-5 py-4 font-semibold text-white">${it ? it.name : 'Barang Dihapus'}</td>
@@ -322,14 +343,22 @@ function renderReturns() {
           <div class="text-slate-200">${l.borrower}</div>
           <div class="text-xs text-slate-400">${l.purpose}</div>
         </td>
-        <td class="px-5 py-4 text-slate-300">${l.qty} unit</td>
-        <td class="px-5 py-4 text-amber-300">${l.due}</td>
-        <td class="px-5 py-4 text-right">
-          <button onclick="returnLoan('${l.id}')" class="rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition">Kembalikan</button>
+        <td class="px-5 py-4 text-slate-300">${l.venue || '-'}</td>
+        <td class="px-5 py-4 text-amber-300">${l.date}</td>
+        <td class="px-5 py-4">${pjInfo}</td>
+        <td class="px-5 py-4 text-right space-x-1.5 whitespace-nowrap">
+          ${isAdmin()
+            ? `
+              <button onclick="openPjModal('${l.id}')" class="rounded-xl border border-sky-500/30 bg-sky-500/10 hover:bg-sky-500/20 px-3 py-1.5 text-xs font-bold text-sky-300 transition">${l.pjName ? 'Edit PJ' : '+ PJ'}</button>
+              <button onclick="returnLoan('${l.id}')" class="rounded-xl bg-emerald-500 hover:bg-emerald-400 px-3.5 py-1.5 text-xs font-bold text-slate-950 transition">Kembalikan</button>
+              <button onclick="cancelLoan('${l.id}')" class="rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-3 py-1.5 text-xs font-bold text-rose-300 transition">Hapus</button>
+            `
+            : `<button onclick="cancelLoan('${l.id}')" class="rounded-xl border border-rose-500/30 bg-rose-500/10 hover:bg-rose-500/20 px-3.5 py-1.5 text-xs font-bold text-rose-300 transition">Hapus</button>`
+          }
         </td>
       </tr>
     `;
-  }).join('') : `<tr><td colspan="5" class="px-5 py-8 text-center text-slate-500">Tidak ada barang yang sedang dipinjam.</td></tr>`;
+  }).join('') : `<tr><td colspan="6" class="px-5 py-8 text-center text-slate-500">Tidak ada barang yang sedang dipinjam.</td></tr>`;
 
   const retBody = document.getElementById('returned-loans-body');
   retBody.innerHTML = returned.length ? returned.map(l => {
@@ -338,7 +367,7 @@ function renderReturns() {
       <tr class="hover:bg-slate-800/40 transition">
         <td class="px-5 py-3.5 text-slate-200">${it ? it.name : 'Barang Dihapus'}</td>
         <td class="px-5 py-3.5 text-slate-300">${l.borrower}</td>
-        <td class="px-5 py-3.5 text-slate-400">${l.qty} unit</td>
+        <td class="px-5 py-3.5 text-slate-400">${l.venue || '-'}</td>
         <td class="px-5 py-3.5 text-slate-400">${l.returnedDate || '-'}</td>
         <td class="px-5 py-3.5"><span class="rounded-full bg-emerald-500/15 px-2.5 py-1 text-xs font-semibold text-emerald-300">Kembali</span></td>
       </tr>
@@ -347,13 +376,14 @@ function renderReturns() {
 }
 
 function returnLoan(loanId, reopenDetailItemId = null) {
+  if (!isAdmin()) return;
   const ln = loans.find(l => l.id === loanId);
   if (!ln || ln.status === 'Kembali') return;
   ln.status = 'Kembali';
   ln.returnedDate = new Date().toISOString().split('T')[0];
   const it = items.find(i => i.id === ln.itemId);
   if (it) {
-    it.available = Math.min(it.total, it.available + ln.qty);
+    it.available = Math.min(it.total, it.available + (ln.qty || 1));
   }
   saveItems();
   saveLoans();
@@ -363,5 +393,101 @@ function returnLoan(loanId, reopenDetailItemId = null) {
   else renderReturns();
 }
 
-// ==================== INIT ====================
+function cancelLoan(loanId) {
+  const ln = loans.find(l => l.id === loanId);
+  if (!ln || ln.status === 'Kembali') return;
+
+  showConfirm('Batalkan Peminjaman?', 'Data peminjaman ini akan dihapus dan stok barang akan dikembalikan.', () => {
+    const it = items.find(i => i.id === ln.itemId);
+    if (it) {
+      it.available = Math.min(it.total, it.available + (ln.qty || 1));
+    }
+    loans = loans.filter(l => l.id !== loanId);
+    saveItems();
+    saveLoans();
+    updateBadges();
+    renderReturns();
+    showToast('Peminjaman berhasil dibatalkan & dihapus');
+  });
+}
+
+//(PJ) ACARA
+function resetPjErrors() {
+  document.getElementById('pj-name-error').classList.add('hidden');
+  document.getElementById('pj-phone-error').classList.add('hidden');
+  document.getElementById('pj-name').classList.remove('border-rose-500', 'focus:border-rose-500');
+  document.getElementById('pj-phone').classList.remove('border-rose-500', 'focus:border-rose-500');
+}
+
+function openPjModal(loanId) {
+  if (!isAdmin()) return;
+  const ln = loans.find(l => l.id === loanId);
+  if (!ln) return;
+  resetPjErrors();
+  document.getElementById('pj-loan-id').value = ln.id;
+  document.getElementById('pj-name').value = ln.pjName || '';
+  document.getElementById('pj-phone').value = ln.pjPhone || '';
+  const modal = document.getElementById('pj-modal');
+  modal.classList.remove('hidden');
+  modal.classList.add('flex');
+}
+
+function closePjModal() {
+  resetPjErrors();
+  const modal = document.getElementById('pj-modal');
+  modal.classList.add('hidden');
+  modal.classList.remove('flex');
+}
+
+document.getElementById('pj-form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  if (!isAdmin()) return;
+
+  resetPjErrors();
+  const loanId = document.getElementById('pj-loan-id').value;
+  const ln = loans.find(l => l.id === loanId);
+  if (!ln) return;
+
+  const pjNameInput = document.getElementById('pj-name');
+  const pjPhoneInput = document.getElementById('pj-phone');
+  const pjName = pjNameInput.value.trim();
+  const pjPhone = pjPhoneInput.value.trim();
+
+  // Validasi: Nama hanya huruf & spasi, Nomor hanya angka
+  const nameValid = /^[A-Za-z\s]+$/.test(pjName);
+  const phoneValid = /^[0-9]+$/.test(pjPhone);
+
+  let hasError = false;
+  if (!nameValid) {
+    document.getElementById('pj-name-error').classList.remove('hidden');
+    pjNameInput.classList.add('border-rose-500', 'focus:border-rose-500');
+    hasError = true;
+  }
+  if (!phoneValid) {
+    document.getElementById('pj-phone-error').classList.remove('hidden');
+    pjPhoneInput.classList.add('border-rose-500', 'focus:border-rose-500');
+    hasError = true;
+  }
+
+  if (hasError) {
+    showToast(
+      !nameValid && !phoneValid
+        ? 'Nama harus menggunakan huruf dan nomor harus menggunakan angka'
+        : !nameValid
+          ? 'Harus menggunakan huruf'
+          : 'Harus menggunakan angka',
+      'error'
+    );
+    return;
+  }
+
+  ln.pjName = pjName;
+  ln.pjPhone = pjPhone;
+  saveLoans();
+  closePjModal();
+  renderReturns();
+  showToast('Penanggung jawab acara berhasil disimpan');
+});
+
+//INIT
 checkAuth();
